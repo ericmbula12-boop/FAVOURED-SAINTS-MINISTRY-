@@ -1,0 +1,259 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, Switch } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+
+const ADMIN_PIN = '3462';
+const PAY_PHONE = '0769189637';
+const PAY_NAME = 'Benjamin Nkoni';
+
+const seedUsers = [
+  { id: '1', name: 'Eric', phone: '0700000001', password: '1234', approved: true, banned: false, plan: 'PREMIUM', online: true, about: 'Main Admin' },
+  { id: '2', name: 'Mary Wanjiru', phone: '0712345678', password: '1234', approved: true, banned: false, plan: 'FREE', online: true, about: 'Blessed' },
+  { id: '3', name: 'John Kamau', phone: '0722345678', password: '1234', approved: false, banned: false, plan: 'FREE', online: false, about: 'Hello' },
+];
+
+const seedGroups = [
+  { id: 'g1', name: 'EricChat Family', code: 'ERIC-8K4P2', moderator: 'Mary Wanjiru', members: ['0700000001', '0712345678'], joinByCode: true, allowMembersAdd: false, description: 'Welcome' },
+];
+
+export default function App() {
+  const [screen, setScreen] = useState('splash');
+  const [tab, setTab] = useState('chats');
+  const [users, setUsers] = useState(seedUsers);
+  const [groups, setGroups] = useState(seedGroups);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [messages, setMessages] = useState([
+    { id: 'm1', chat: 'Mary Wanjiru', text: 'Karibu EricChat', mine: false, time: '10:30' },
+  ]);
+  const [payments, setPayments] = useState([]);
+  const [statuses, setStatuses] = useState([{ id: 's1', name: 'Mary Wanjiru', text: 'God is good', time: '1h ago' }]);
+  const [dark, setDark] = useState(false);
+
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
+  const [chatName, setChatName] = useState('Mary Wanjiru');
+  const [messageText, setMessageText] = useState('');
+  const [groupName, setGroupName] = useState('');
+  const [moderator, setModerator] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [addName, setAddName] = useState('');
+  const [addPhone, setAddPhone] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState(seedGroups[0]);
+  const [mpesaPhone, setMpesaPhone] = useState('');
+  const [mpesaCode, setMpesaCode] = useState('');
+  const [search, setSearch] = useState('');
+
+  const bg = dark ? '#0f172a' : '#ffffff';
+  const fg = dark ? '#ffffff' : '#111827';
+  const card = dark ? '#1e293b' : '#eff6ff';
+
+  const register = () => {
+    if (!name || !phone || !password) return Alert.alert('Jaza name, phone na password');
+    if (users.find(u => u.phone === phone)) return Alert.alert('Phone hii imesajiliwa');
+    setUsers([...users, { id: Date.now() + '', name, phone, password, approved: false, banned: false, plan: 'FREE', online: false, about: 'Hello EricChat' }]);
+    Alert.alert('Waiting for admin approval');
+    setScreen('login');
+  };
+
+  const login = () => {
+    const u = users.find(x => x.phone === phone && x.password === password);
+    if (!u) return Alert.alert('Phone au password si sahihi');
+    if (u.banned) return Alert.alert('Account ime-ban-iwa');
+    if (!u.approved) return Alert.alert('Waiting for admin approval');
+    setCurrentUser(u);
+    setScreen('home');
+  };
+
+  const adminLogin = () => {
+    if (pin !== ADMIN_PIN) return Alert.alert('Admin PIN si sahihi');
+    setIsAdmin(true);
+    setScreen('admin');
+  };
+
+  const makeCode = () => 'ERIC-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+
+  const createGroup = () => {
+    if (!isAdmin) return Alert.alert('Only main admin Eric can create a group');
+    if (!groupName) return Alert.alert('Weka group name');
+    const g = { id: Date.now() + '', name: groupName, code: makeCode(), moderator: moderator || 'Eric', members: [currentUser?.phone || '0700000001'], joinByCode: true, allowMembersAdd: false, description: '' };
+    setGroups([...groups, g]);
+    setSelectedGroup(g);
+    Alert.alert('Group created', 'Group Code: ' + g.code);
+    setGroupName(''); setModerator('');
+  };
+
+  const addMember = () => {
+    const u = users.find(x => x.phone === addPhone && x.name.toLowerCase() === addName.toLowerCase());
+    if (!u) return Alert.alert('This number is not on EricChat', 'Bonyeza Invite kumwalika');
+    if (!u.approved) return Alert.alert('User bado haja-approve-iwa');
+    const updated = groups.map(g => g.id === selectedGroup.id ? { ...g, members: [...new Set([...g.members, addPhone])] } : g);
+    setGroups(updated);
+    setSelectedGroup(updated.find(g => g.id === selectedGroup.id));
+    Alert.alert('Member added', addName + ' ameongezwa bila group code');
+    setAddName(''); setAddPhone('');
+  };
+
+  const joinGroup = () => {
+    const g = groups.find(x => x.code === joinCode.trim().toUpperCase());
+    if (!g) return Alert.alert('Wrong group code');
+    if (!g.joinByCode) return Alert.alert('Join by code imezimwa');
+    Alert.alert('Umejiunga na ' + g.name);
+    setSelectedGroup(g);
+  };
+
+  const sendMessage = () => {
+    if (!messageText.trim()) return;
+    setMessages([...messages, { id: Date.now() + '', chat: chatName, text: messageText, mine: true, time: 'Now ✓✓' }]);
+    setMessageText('');
+  };
+
+  const submitPayment = () => {
+    if (!mpesaPhone || !mpesaCode) return Alert.alert('Weka M-Pesa phone na Transaction Code');
+    setPayments([...payments, { id: Date.now() + '', user: currentUser?.name, phone: mpesaPhone, code: mpesaCode.toUpperCase(), status: 'PENDING' }]);
+    Alert.alert('Payment submitted', 'Admin ata-confirm M-Pesa code');
+  };
+
+  const Button = ({ title, onPress }) => (
+    <TouchableOpacity style={styles.button} onPress={onPress}><Text style={styles.buttonText}>{title}</Text></TouchableOpacity>
+  );
+  const Input = (props) => <TextInput {...props} placeholderTextColor="#94a3b8" style={[styles.input, { color: fg, backgroundColor: card }]} />;
+
+  if (screen === 'splash') return (
+    <View style={styles.splash}><StatusBar style="light" /><Text style={styles.logo}>💬</Text><Text style={styles.titleWhite}>EricChat</Text><Text style={{ color: '#dbeafe', marginBottom: 30 }}>Chat • Groups • Calls</Text><Button title="Get Started" onPress={() => setScreen('login')} /></View>
+  );
+
+  if (screen === 'login' || screen === 'register') return (
+    <ScrollView contentContainerStyle={[styles.page, { backgroundColor: bg }]}>
+      <Text style={[styles.title, { color: '#2563eb' }]}>EricChat</Text>
+      {screen === 'register' && <Input placeholder="Full name" value={name} onChangeText={setName} />}
+      <Input placeholder="Phone number 07XXXXXXXX" keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
+      <Input placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
+      {screen === 'login' ? <Button title="Login" onPress={login} /> : <Button title="Register" onPress={register} />}
+      <TouchableOpacity onPress={() => setScreen(screen === 'login' ? 'register' : 'login')}><Text style={styles.link}>{screen === 'login' ? 'Create account' : 'Already have account? Login'}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => Alert.alert('Forgot Password', 'Admin atakusaidia ku-reset')}><Text style={styles.link}>Forgot Password?</Text></TouchableOpacity>
+      <Text style={[styles.heading, { color: fg }]}>Main Admin Eric</Text>
+      <Input placeholder="Admin PIN" secureTextEntry keyboardType="numeric" value={pin} onChangeText={setPin} />
+      <Button title="Open Admin Dashboard" onPress={adminLogin} />
+      <Text style={{ color: fg, marginTop: 15 }}>Test login: Eric 0700000001 / 1234{'\n'}Mary 0712345678 / 1234</Text>
+    </ScrollView>
+  );
+
+  if (screen === 'admin') return (
+    <ScrollView style={{ backgroundColor: bg }} contentContainerStyle={styles.page}>
+      <Text style={[styles.title, { color: fg }]}>Admin Dashboard</Text>
+      <Text style={{ color: fg }}>Total users: {users.length} | Pending: {users.filter(u => !u.approved).length} | Approved: {users.filter(u => u.approved).length}</Text>
+      <Text style={{ color: fg }}>Payments: {payments.length} | Groups: {groups.length}</Text>
+      <Text style={[styles.heading, { color: fg }]}>Users</Text>
+      {users.map(u => (
+        <View key={u.id} style={[styles.card, { backgroundColor: card }]}>
+          <Text style={{ color: fg, fontWeight: 'bold' }}>{u.name} • {u.plan}</Text>
+          <Text style={{ color: fg }}>{u.phone} • {u.approved ? 'Approved' : 'Pending'} {u.banned ? '• Banned' : ''}</Text>
+          <View style={styles.row}>
+            <TouchableOpacity onPress={() => setUsers(users.map(x => x.id === u.id ? { ...x, approved: true } : x))}><Text style={styles.smallBtn}>Approve</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setUsers(users.filter(x => x.id !== u.id))}><Text style={styles.smallBtn}>Reject</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setUsers(users.map(x => x.id === u.id ? { ...x, banned: !x.banned } : x))}><Text style={styles.smallBtn}>{u.banned ? 'Unban' : 'Ban'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setUsers(users.map(x => x.id === u.id ? { ...x, plan: x.plan === 'FREE' ? 'PREMIUM' : 'FREE' } : x))}><Text style={styles.smallBtn}>FREE/PREMIUM</Text></TouchableOpacity>
+          </View>
+        </View>
+      ))}
+      <Text style={[styles.heading, { color: fg }]}>Create Group (Admin Only)</Text>
+      <Input placeholder="Group name" value={groupName} onChangeText={setGroupName} />
+      <Input placeholder="Moderator name" value={moderator} onChangeText={setModerator} />
+      <Button title="Create Group + Generate Code" onPress={createGroup} />
+      {groups.map(g => <Text key={g.id} style={{ color: fg, marginTop: 8 }}>{g.name} • Code: {g.code} • Moderator: {g.moderator} • Members: {g.members.length}</Text>)}
+      <Text style={[styles.heading, { color: fg }]}>Payments to Confirm</Text>
+      {payments.map(p => <Text key={p.id} style={{ color: fg }}>{p.user} • {p.phone} • {p.code} • {p.status}</Text>)}
+      <Button title="Back" onPress={() => setScreen(currentUser ? 'home' : 'login')} />
+    </ScrollView>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: bg }}>
+      <View style={styles.header}><Text style={styles.headerTitle}>EricChat</Text><Text style={{ color: '#dbeafe' }}>{currentUser?.name} • {currentUser?.plan}</Text></View>
+      <ScrollView contentContainerStyle={styles.page}>
+        {tab === 'chats' && <>
+          <Input placeholder="Search chats" value={search} onChangeText={setSearch} />
+          {users.filter(u => u.approved && u.phone !== currentUser?.phone && u.name.toLowerCase().includes(search.toLowerCase())).map(u => (
+            <TouchableOpacity key={u.id} style={[styles.card, { backgroundColor: card }]} onPress={() => { setChatName(u.name); setTab('chat'); }}>
+              <Text style={{ color: fg, fontWeight: 'bold' }}>👤 {u.name} {u.online ? '🟢' : ''}</Text>
+              <Text style={{ color: fg }}>{u.online ? 'online' : 'last seen recently'} • {u.about}</Text>
+            </TouchableOpacity>
+          ))}
+        </>}
+
+        {tab === 'chat' && <>
+          <Text style={[styles.heading, { color: fg }]}>{chatName}</Text>
+          <Text style={{ color: fg }}>📞 Voice Call   🎥 Video Call   typing...</Text>
+          {messages.filter(m => m.chat === chatName).map(m => (
+            <View key={m.id} style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}><Text>{m.text}</Text><Text style={styles.time}>{m.time}</Text></View>
+          ))}
+          <Input placeholder="Type message 😊" value={messageText} onChangeText={setMessageText} />
+          <Button title="Send ➤" onPress={sendMessage} />
+          <Text style={{ color: fg }}>🎤 Voice note • 🖼 Photo/Video • 📎 Document • Reply • Forward • Delete</Text>
+        </>}
+
+        {tab === 'groups' && <>
+          <Text style={[styles.heading, { color: fg }]}>Groups</Text>
+          {groups.map(g => (
+            <TouchableOpacity key={g.id} style={[styles.card, { backgroundColor: card }]} onPress={() => setSelectedGroup(g)}>
+              <Text style={{ color: fg, fontWeight: 'bold' }}>👥 {g.name}</Text>
+              <Text style={{ color: fg }}>Code: {g.code} • Moderator: {g.moderator} • {g.members.length} members</Text>
+            </TouchableOpacity>
+          ))}
+          <Text style={[styles.heading, { color: fg }]}>Add Member to {selectedGroup.name}</Text>
+          <Input placeholder="Member name" value={addName} onChangeText={setAddName} />
+          <Input placeholder="Member phone number" keyboardType="phone-pad" value={addPhone} onChangeText={setAddPhone} />
+          <Button title="Add by Name + Phone" onPress={addMember} />
+          <Text style={[styles.heading, { color: fg }]}>Join Group with Code</Text>
+          <Input placeholder="Example ERIC-8K4P2" autoCapitalize="characters" value={joinCode} onChangeText={setJoinCode} />
+          <Button title="Join Group" onPress={joinGroup} />
+          {isAdmin && <Button title="Admin: Create Group" onPress={() => setScreen('admin')} />}
+        </>}
+
+        {tab === 'status' && <>
+          <Text style={[styles.heading, { color: fg }]}>Status • 24 hours</Text>
+          {statuses.map(s => <View key={s.id} style={[styles.card, { backgroundColor: card }]}><Text style={{ color: fg, fontWeight: 'bold' }}>{s.name}</Text><Text style={{ color: fg }}>{s.text} • {s.time}</Text></View>)}
+          <Button title="Add My Status" onPress={() => setStatuses([{ id: Date.now() + '', name: currentUser.name, text: 'My new status', time: 'Now' }, ...statuses])} />
+          <Text style={[styles.heading, { color: fg }]}>Calls</Text>
+          <Text style={{ color: fg }}>📞 Mary Wanjiru • Video call • Yesterday{'\n'}👥 Group Video Call • Grid view</Text>
+        </>}
+
+        {tab === 'profile' && <>
+          <Text style={[styles.heading, { color: fg }]}>👤 {currentUser?.name}</Text>
+          <Text style={{ color: fg }}>{currentUser?.phone}{'\n'}{currentUser?.about}{'\n'}Plan: {currentUser?.plan}</Text>
+          <View style={styles.row}><Text style={{ color: fg }}>Dark mode</Text><Switch value={dark} onValueChange={setDark} /></View>
+          <Text style={[styles.heading, { color: fg }]}>Premium Ksh 100/month</Text>
+          <Text style={{ color: fg }}>Pay Ksh 100 via M-Pesa to:{'\n'}{PAY_PHONE}{'\n'}Name: {PAY_NAME}{'\n'}Confirm the name {PAY_NAME} before sending.</Text>
+          <Input placeholder="Your M-Pesa phone number" keyboardType="phone-pad" value={mpesaPhone} onChangeText={setMpesaPhone} />
+          <Input placeholder="M-Pesa Transaction Code" autoCapitalize="characters" value={mpesaCode} onChangeText={setMpesaCode} />
+          <Button title="Submit Payment" onPress={submitPayment} />
+          <Button title="Logout" onPress={() => { setCurrentUser(null); setIsAdmin(false); setScreen('login'); }} />
+        </>}
+      </ScrollView>
+      <View style={styles.tabs}>
+        {[['chats', '💬 Chats'], ['chat', '✉️ Chat'], ['groups', '👥 Groups'], ['status', '⭕ Status'], ['profile', '👤 Profile']].map(([k, label]) => (
+          <TouchableOpacity key={k} onPress={() => setTab(k)}><Text style={{ color: tab === k ? '#2563eb' : fg, fontWeight: 'bold', fontSize: 12 }}>{label}</Text></TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  splash: { flex: 1, backgroundColor: '#2563eb', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  logo: { fontSize: 80 }, titleWhite: { color: '#fff', fontSize: 42, fontWeight: 'bold' },
+  page: { padding: 20, paddingBottom: 40 }, title: { fontSize: 34, fontWeight: 'bold', marginBottom: 20 },
+  heading: { fontSize: 20, fontWeight: 'bold', marginTop: 24, marginBottom: 10 },
+  input: { borderWidth: 1, borderColor: '#bfdbfe', borderRadius: 12, padding: 14, marginBottom: 12 },
+  button: { backgroundColor: '#2563eb', padding: 15, borderRadius: 12, alignItems: 'center', marginVertical: 8, minWidth: 220 },
+  buttonText: { color: '#fff', fontWeight: 'bold' }, link: { color: '#2563eb', textAlign: 'center', marginTop: 12 },
+  card: { padding: 15, borderRadius: 14, marginBottom: 10 }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10, alignItems: 'center' },
+  smallBtn: { color: '#2563eb', fontWeight: 'bold' },
+  header: { backgroundColor: '#2563eb', paddingTop: 45, padding: 18 }, headerTitle: { color: '#fff', fontSize: 26, fontWeight: 'bold' },
+  bubble: { padding: 12, borderRadius: 14, marginBottom: 8, maxWidth: '85%' }, mine: { backgroundColor: '#bfdbfe', alignSelf: 'flex-end' }, theirs: { backgroundColor: '#e5e7eb', alignSelf: 'flex-start' },
+  time: { fontSize: 11, color: '#64748b', textAlign: 'right' },
+  tabs: { flexDirection: 'row', justifyContent: 'space-around', padding: 14, borderTopWidth: 1, borderTopColor: '#dbeafe' },
+});
